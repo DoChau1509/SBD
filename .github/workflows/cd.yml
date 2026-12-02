@@ -43,9 +43,9 @@ jobs:
       - name: Setup SSH
         run: |
           mkdir -p ~/.ssh
-          echo "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/deploy_key
+          printf "%s\n" "${{ secrets.SSH_PRIVATE_KEY }}" > ~/.ssh/deploy_key
           chmod 600 ~/.ssh/deploy_key
-          ssh-keyscan -H ${{ secrets.SERVER_IP }} >> ~/.ssh/known_hosts
+          ssh-keyscan -p ${{ secrets.SERVER_PORT }} -H ${{ secrets.SERVER_IP }} >> ~/.ssh/known_hosts
 
       - name: Deploy to VPS
         env:
@@ -53,24 +53,24 @@ jobs:
           ENV_PATH: ${{ vars.ENV_FILE_PATH }}
           HOST_PORT: ${{ vars.HOST_PORT }}
         run: |
-          ssh -i ~/.ssh/deploy_key ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_IP }} << EOF
+          ssh -p ${{ secrets.SERVER_PORT }} -i ~/.ssh/deploy_key ${{ secrets.SERVER_USER }}@${{ secrets.SERVER_IP }} << EOF
             echo "1. Đăng nhập GHCR bằng GITHUB_TOKEN mặc định..."
             echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u ${{ github.actor }} --password-stdin
-            
+
             echo "2. Kéo Image nhánh ${IMAGE_TAG} về..."
             docker pull $IMAGE_TAG
-            
+
             echo "3. Xóa container cũ (nếu có)..."
             docker stop sbd_app 2>/dev/null || true
             docker rm sbd_app 2>/dev/null || true
-            
+
             echo "4. Chạy Container mới..."
             docker run -d \
               --name sbd_app \
               --restart unless-stopped \
-              -p "0.0.0.0:$HOST_PORT:8000" \
+              -p "127.0.0.1:$HOST_PORT:8000" \
               --env-file "$ENV_PATH" \
               "$IMAGE_TAG"
-            
+
             echo "🚀 Deploy thành công!"
           EOF
